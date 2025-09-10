@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPay - Secure Payment</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+
+        .gpay-card {
+            transition: all 0.4s ease-in-out;
+        }
+
+        .gpay-input-container {
+            position: relative;
+            margin-top: 2rem;
+        }
+
+        .gpay-input {
+            width: 100%;
+            border: 0;
+            border-bottom: 1px solid #ccc;
+            padding: 10px 0;
+            background-color: transparent;
+            font-size: 1.125rem;
+            transition: border-color 0.2s;
+        }
+
+        .gpay-input:focus {
+            outline: none;
+            border-bottom: 2px solid #6366f1;
+        }
+
+        .gpay-input-label {
+            position: absolute;
+            top: 10px;
+            left: 0;
+            font-size: 1.125rem;
+            color: #80868b;
+            pointer-events: none;
+            transition: all 0.2s ease-out;
+        }
+        
+        .gpay-input:focus ~ .gpay-input-label,
+        .gpay-input:not(:placeholder-shown) ~ .gpay-input-label {
+            top: -14px;
+            font-size: 0.875rem;
+            color: #6366f1;
+        }
+
+        /* ----- Animations ----- */
+        @keyframes scale-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-scale-in { animation: scale-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes fade-in-up {
+            0% { opacity: 0; transform: translateY(20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up { animation: fade-in-up 0.6s ease-out forwards; }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes draw-check {
+            0% { stroke-dashoffset: 30; }
+            100% { stroke-dashoffset: 0; }
+        }
+        .checkmark__check {
+            stroke-dasharray: 30;
+            stroke-dashoffset: 30;
+            animation: draw-check 0.4s ease-out 0.3s forwards;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="appContainer" class="w-full max-w-sm mx-auto p-6 bg-white rounded-2xl shadow-xl text-center gpay-card">
+
+        <!-- ===== Payment Details View ===== -->
+        <div id="detailsView">
+            <h1 class="text-2xl font-bold text-gray-800">Make a Payment</h1>
+            <form class="mt-8 text-left">
+                <div class="gpay-input-container">
+                    <input type="text" id="recipientName" class="gpay-input" placeholder=" ">
+                    <label for="recipientName" class="gpay-input-label">Recipient's Name</label>
+                </div>
+                <div class="gpay-input-container">
+                    <input type="number" id="paymentAmount" class="gpay-input" placeholder=" ">
+                     <label for="paymentAmount" class="gpay-input-label">Amount (₹)</label>
+                </div>
+                <p id="detailsErrorMessage" class="text-red-600 text-sm h-5 mt-4 text-center"></p>
+                <button type="button" id="proceedButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-lg py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 transform hover:scale-105 mt-10">
+                    Proceed
+                </button>
+            </form>
+        </div>
+
+        <!-- ===== PIN Entry View ===== -->
+        <div id="pinView" class="hidden">
+            <button type="button" id="backButton" class="text-left text-indigo-600 font-medium mb-4">&larr; Back</button>
+            <h2 class="text-xl text-gray-600">Paying</h2>
+            <p id="confirmRecipient" class="text-2xl font-bold text-gray-800"></p>
+            <p id="confirmAmount" class="text-4xl font-bold text-gray-900 mt-2"></p>
+            <div class="gpay-input-container mt-8">
+                <input type="password" id="userPin" class="gpay-input text-center tracking-[0.5em]" placeholder=" " maxlength="6">
+                <label for="userPin" class="gpay-input-label left-1/2 -translate-x-1/2">Enter UPI PIN</label>
+            </div>
+            <p id="pinErrorMessage" class="text-red-600 text-sm h-5 mt-4 text-center"></p>
+            <button type="button" id="finalPayButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-lg py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 transform hover:scale-105 mt-10">
+                Pay Securely
+            </button>
+        </div>
+
+        <!-- ===== Processing View ===== -->
+        <div id="processingScreen" class="hidden py-16">
+            <svg class="spinner w-16 h-16 text-indigo-600 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <p class="text-lg text-gray-600 mt-4 animate-pulse">Processing payment...</p>
+        </div>
+
+        <!-- ===== Payment Success View ===== -->
+        <div id="successScreen" class="hidden py-8">
+            <div class="mx-auto w-24 h-24 bg-green-500 rounded-full flex items-center justify-center mb-6 animate-scale-in">
+                <svg class="w-16 h-16 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path class="checkmark__check" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+            <p id="successAmount" class="text-4xl font-bold text-gray-800 opacity-0 animate-fade-in-up" style="animation-delay: 0.2s;"></p>
+             <p id="paymentDetails" class="text-gray-600 mt-2 opacity-0 animate-fade-in-up" style="animation-delay: 0.4s;"></p>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Get Views ---
+        const detailsView = document.getElementById('detailsView');
+        const pinView = document.getElementById('pinView');
+        const processingScreen = document.getElementById('processingScreen');
+        const successScreen = document.getElementById('successScreen');
+        const appContainer = document.getElementById('appContainer');
+
+        // --- Get Interactive Elements ---
+        const proceedButton = document.getElementById('proceedButton');
+        const finalPayButton = document.getElementById('finalPayButton');
+        const backButton = document.getElementById('backButton');
+        
+        // --- Form Fields ---
+        const recipientName = document.getElementById('recipientName');
+        const paymentAmount = document.getElementById('paymentAmount');
+        const userPin = document.getElementById('userPin');
+
+        // --- Event Listeners ---
+        proceedButton.addEventListener('click', () => {
+            const name = recipientName.value;
+            const amount = paymentAmount.value;
+            const detailsErrorMessage = document.getElementById('detailsErrorMessage');
+
+            // --- Validation ---
+            if (!name || !amount) {
+                detailsErrorMessage.textContent = 'Please fill out all fields.';
+                return;
+            }
+            if (parseFloat(amount) <= 0) {
+                detailsErrorMessage.textContent = 'Amount must be positive.';
+                return;
+            }
+            detailsErrorMessage.textContent = '';
+
+            // --- Update Confirmation Screen & Switch View ---
+            document.getElementById('confirmRecipient').textContent = name;
+            document.getElementById('confirmAmount').textContent = `₹${parseFloat(amount).toFixed(2)}`;
+            
+            detailsView.classList.add('hidden');
+            pinView.classList.remove('hidden');
+        });
+
+        backButton.addEventListener('click', () => {
+            pinView.classList.add('hidden');
+            detailsView.classList.remove('hidden');
+        });
+
+        finalPayButton.addEventListener('click', () => {
+            const pinErrorMessage = document.getElementById('pinErrorMessage');
+            
+            if (userPin.value.length < 4) {
+                pinErrorMessage.textContent = 'PIN must be at least 4 digits.';
+                return;
+            }
+            pinErrorMessage.textContent = '';
+
+            // --- Animate and Switch to Processing ---
+            appContainer.style.height = `${appContainer.offsetHeight}px`; // Fix height to prevent collapse
+            pinView.classList.add('hidden');
+            processingScreen.classList.remove('hidden');
+
+            // --- Simulate Network Delay ---
+            setTimeout(() => {
+                processingScreen.classList.add('hidden');
+                
+                // --- Populate Success Screen ---
+                const amount = parseFloat(paymentAmount.value).toFixed(2);
+                document.getElementById('successAmount').textContent = `₹${amount}`;
+                document.getElementById('paymentDetails').innerHTML = `Paid to ${recipientName.value}<br><span class="text-sm">${new Date().toLocaleString()}</span>`;
+
+                successScreen.classList.remove('hidden');
+            }, 2000); // 2-second processing delay
+        });
+    </script>
+</body>
+</html>
